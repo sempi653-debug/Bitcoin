@@ -8,28 +8,61 @@ jobs:
     container: devkitpro/devkitarm:latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install tools
+
+      - name: Install libraries and tools
         run: |
+          set -e
           dkp-pacman -Syu --noconfirm 3ds-dev
-          apt-get update && apt-get install -y git unzip curl g++ make
+          apt-get update
+          apt-get install -y git unzip curl g++ make cmake
+
+      - name: Build makerom
+        run: |
+          set -e
           git clone --depth 1 https://github.com/3DSGuy/Project_CTR /tmp/ctr
           make -C /tmp/ctr/makerom deps || true
           make -C /tmp/ctr/makerom -j4
           cp /tmp/ctr/makerom/bin/makerom /usr/local/bin/
+          makerom -version || true
+
+      - name: Build bannertool
+        run: |
+          set +e
           git clone --recursive --depth 1 https://github.com/Steveice10/bannertool /tmp/bt
           make -C /tmp/bt -j4
-          cp "$(find /tmp/bt/output -name bannertool -type f | head -1)" /usr/local/bin/bannertool
+          BT=$(find /tmp/bt/output -name bannertool -type f 2>/dev/null | head -1)
+          if [ -z "$BT" ]; then
+            echo "First method failed, trying backup"
+            git clone --recursive --depth 1 https://github.com/carstene1ns/3ds-bannertool /tmp/bt2
+            mkdir -p /tmp/bt2/build && cd /tmp/bt2/build
+            cmake .. && make -j4
+            BT=$(find /tmp/bt2/build -name bannertool -type f | head -1)
+          fi
+          cp "$BT" /usr/local/bin/bannertool
           chmod +x /usr/local/bin/bannertool
-      - name: Unpack and build
+          which bannertool
+
+      - name: Unpack project
         run: |
+          set -e
+          ls -la
           unzip -o ./*.zip -d /tmp/proj
           D=$(dirname "$(find /tmp/proj -name Makefile | head -1)")
-          mkdir /tmp/work && cp -a "$D"/. /tmp/work/
-          cd /tmp/work && make cia
-      - uses: actions/upload-artifact@v4
+          echo "Project folder: $D"
+          mkdir -p /tmp/work
+          cp -a "$D"/. /tmp/work/
+          ls -la /tmp/work
+
+      - name: Build 3DSX and CIA
+        run: |
+          set -e
+          cd /tmp/work
+          make cia
+
+      - name: Upload result
+        uses: actions/upload-artifact@v4
         with:
           name: bitcoin-clicker-3ds
           path: |
             /tmp/work/*.cia
-            /tmp/work/*.3dsx
             /tmp/work/*.3dsx
