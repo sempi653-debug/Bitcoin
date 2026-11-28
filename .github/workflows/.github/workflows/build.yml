@@ -16,9 +16,9 @@ jobs:
           make -C /tmp/ctr/makerom deps || true
           make -C /tmp/ctr/makerom -j4
           cp /tmp/ctr/makerom/bin/makerom /usr/local/bin/
-          curl -L -o /tmp/bt.zip https://github.com/Steveice10/bannertool/releases/download/1.2.0/bannertool.zip
-          unzip -o /tmp/bt.zip -d /tmp/bt
-          cp /tmp/bt/linux-x86_64/bannertool /usr/local/bin/
+          git clone --recursive --depth 1 https://github.com/Steveice10/bannertool /tmp/bt
+          make -C /tmp/bt -j4
+          cp "$(find /tmp/bt/output -name bannertool -type f | head -1)" /usr/local/bin/bannertool
           chmod +x /usr/local/bin/bannertool
       - name: Unpack and build
         run: |
@@ -31,4 +31,5 @@ jobs:
           name: bitcoin-clicker-3ds
           path: |
             /tmp/work/*.cia
+            /tmp/work/*.3dsx
             /tmp/work/*.3dsx
