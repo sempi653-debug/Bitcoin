@@ -1,0 +1,34 @@
+name: Build 3DS CIA
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          dkp-pacman -Syu --noconfirm 3ds-dev
+          apt-get update && apt-get install -y git unzip curl g++ make
+          git clone --depth 1 https://github.com/3DSGuy/Project_CTR /tmp/ctr
+          make -C /tmp/ctr/makerom deps || true
+          make -C /tmp/ctr/makerom -j4
+          cp /tmp/ctr/makerom/bin/makerom /usr/local/bin/
+          curl -L -o /tmp/bt.zip https://github.com/Steveice10/bannertool/releases/download/1.2.0/bannertool.zip
+          unzip -o /tmp/bt.zip -d /tmp/bt
+          cp /tmp/bt/linux-x86_64/bannertool /usr/local/bin/
+          chmod +x /usr/local/bin/bannertool
+      - name: Unpack and build
+        run: |
+          unzip -o ./*.zip -d /tmp/proj
+          D=$(dirname "$(find /tmp/proj -name Makefile | head -1)")
+          mkdir /tmp/work && cp -a "$D"/. /tmp/work/
+          cd /tmp/work && make cia
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bitcoin-clicker-3ds
+          path: |
+            /tmp/work/*.cia
+            /tmp/work/*.3dsx
